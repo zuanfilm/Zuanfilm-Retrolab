@@ -321,17 +321,6 @@ for (const name of ['anti_ai', 'exposure', 'solarization', 'highlight_confinemen
 if (opticalWidget.element.style.gridTemplateColumns !== 'repeat(2, minmax(0, 1fr))') {
   throw new Error('Soft Focus and Vignette are not arranged as a two-column group');
 }
-const grainRegion = bottomWidget.element.children[0];
-if (grainRegion.attributes['data-zrl-region'] !== 'grain-texture-detail' || grainRegion.style.borderTop !== '2px solid #FFFFFF') {
-  throw new Error('Film Grain/Procedural Texture region must have one emphasized two-pixel white preview-boundary separator');
-}
-if (grainRegion.style.borderBottom) throw new Error('Film Grain/Procedural Texture region has an unexpected extra horizontal boundary');
-if (!node.widgets.find((item) => item.name === 'mackie_lines').hidden) throw new Error('Mackie Lines slider should be hidden from the UI');
-for (const name of ['anti_ai', 'exposure', 'solarization', 'highlight_confinement', 'soft_focus_amount', 'soft_focus_radius', 'vignette_amount', 'vignette_feather', 'noise_texture', 'noise_amount', 'noise_seed', 'noise_scale', 'noise_blend_mode']) {
-  if (!node.widgets.find((item) => item.name === name).hidden) throw new Error(`${name} native widget should be hidden behind the two-column controls`);
-}
-if (opticalWidget.element.style.gridTemplateColumns !== 'repeat(2, minmax(0, 1fr))') throw new Error('Soft Focus and Vignette are not arranged as a two-column group');
-
 const topPanel = topPreview.element;
 const headerRow = topPanel.children[0];
 const titleGroup = headerRow.children[0];
