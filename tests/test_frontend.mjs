@@ -269,6 +269,34 @@ if (node.widgets.indexOf(leakControlsWidget) >= node.widgets.findIndex((widget) 
 for (const dividerName of ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish']) {
   if (!node.domWidgets.has(dividerName)) throw new Error(`${dividerName} is missing`);
 }
+
+const contentSizedWidgets = [
+  ['zrl_composition_preview', topPreview],
+  ['zrl_emulsion_atlas', emulsionWidget],
+  ['zrl_light_controls', lightWidget],
+  ['zrl_tone_controls', toneWidget],
+  ['zrl_optical_controls', opticalWidget],
+  ['zrl_light_leak_controls', leakControlsWidget],
+  ['zrl_bottom_controls', bottomWidget],
+];
+for (const [index, [name, widget]] of contentSizedWidgets.entries()) {
+  if (typeof widget.getMinHeight !== 'function' || typeof widget.getMaxHeight !== 'function') {
+    throw new Error(`${name} is missing bounded content-height callbacks`);
+  }
+  if (widget.margin !== 10) throw new Error(`${name} does not preserve the ComfyUI DOM-widget margin`);
+
+  const measuredContentHeight = 180 + index;
+  widget.element.scrollHeight = measuredContentHeight;
+  const expectedRowHeight = measuredContentHeight + 20;
+  if (widget.getMinHeight() !== expectedRowHeight || widget.getMaxHeight() !== expectedRowHeight) {
+    throw new Error(`${name} does not reserve its measured DOM content height plus widget margins`);
+  }
+
+  widget.element.scrollHeight = measuredContentHeight + 37;
+  if (widget.getMinHeight() !== expectedRowHeight + 37 || widget.getMaxHeight() !== expectedRowHeight + 37) {
+    throw new Error(`${name} does not remeasure its content height dynamically`);
+  }
+}
 const lightLeakRegion = leakControlsWidget.element;
 const standardRegionDividers = ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish']
   .map((name) => node.domWidgets.get(name).element);
