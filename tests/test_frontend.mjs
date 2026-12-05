@@ -257,9 +257,36 @@ if (node.widgets.indexOf(topPreview) > node.widgets.findIndex((widget) => widget
 // The preview geometry is fixed and independent of host-assigned DOM height.
 const PREVIEW_IMAGE_HEIGHT = 600;
 const PREVIEW_PANEL_HEIGHT = 720;
-if (topPreview.getMinHeight?.() !== PREVIEW_PANEL_HEIGHT ||
-    topPreview.getMaxHeight?.() !== PREVIEW_PANEL_HEIGHT || topPreview.margin !== 0) {
-  throw new Error('Live Preview must reserve one fixed 720 px DOM row without outer widget margins');
+const fixedDOMWidgetHeights = {
+  zrl_composition_preview: 720,
+  zrl_emulsion_atlas: 126,
+  zrl_light_controls: 120,
+  zrl_divider_sabattier: 1,
+  zrl_tone_controls: 84,
+  zrl_divider_light_leak: 1,
+  zrl_divider_optical_finish: 1,
+  zrl_optical_controls: 84,
+  zrl_light_leak_controls: 104,
+  zrl_bottom_controls: 440,
+};
+for (const [name, height] of Object.entries(fixedDOMWidgetHeights)) {
+  const widget = node.domWidgets.get(name);
+  if (!widget || typeof widget.computeSize !== 'function') {
+    throw new Error(`${name} must use fixed, non-growable ComfyUI widget sizing`);
+  }
+  if (widget.computeSize(640)?.[1] !== height ||
+      widget.getMinHeight?.() !== height || widget.getMaxHeight?.() !== height ||
+      widget.margin !== 0) {
+    throw new Error(`${name} must expose matching fixed sizing bounds (${height}px)`);
+  }
+}
+const fixedHeightsBeforeResize = Object.entries(fixedDOMWidgetHeights).map(([name]) =>
+  node.domWidgets.get(name).computeSize(640)[1]);
+node.size = [node.size[0], 5000];
+const fixedHeightsAfterResize = Object.entries(fixedDOMWidgetHeights).map(([name]) =>
+  node.domWidgets.get(name).computeSize(640)[1]);
+if (JSON.stringify(fixedHeightsAfterResize) !== JSON.stringify(fixedHeightsBeforeResize)) {
+  throw new Error('Resizing the Retrolab node must not expand its internal DOM control rows');
 }
 if (topPreview.element.style.height !== `${PREVIEW_PANEL_HEIGHT}px` ||
     topPreview.element.style.minHeight !== `${PREVIEW_PANEL_HEIGHT}px` ||
