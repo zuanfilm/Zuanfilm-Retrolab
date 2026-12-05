@@ -293,11 +293,18 @@ if (lightWidget.getMinHeight() !== 116 || lightWidget.getMaxHeight() !== 116) {
   throw new Error('Light panel does not use its measured content height');
 }
 const dividerTone = node.domWidgets.get('zrl_divider_sabattier');
+const dividerLeak = node.domWidgets.get('zrl_divider_light_leak');
+const dividerOptics = node.domWidgets.get('zrl_divider_optical_finish');
+if (!dividerTone || !dividerLeak || !dividerOptics) throw new Error('Tabbed control region separators are missing');
+if ([dividerTone, dividerLeak, dividerOptics].some((widget) => widget.getMinHeight() !== 0 || widget.getMaxHeight() !== 0)) {
+  throw new Error('Inactive control-region separators reserve node height');
+}
 if (dividerTone.getMinHeight() !== 0 || dividerTone.getMaxHeight() !== 0) throw new Error('Inactive Tone divider still reserves node height');
 tabButtons[2].dispatch('click');
 if (node._zrlActiveTab !== 'tone' || dividerTone.getMinHeight() !== 1 || dividerTone.getMaxHeight() !== 1) {
   throw new Error('Selecting Tone did not reveal its one-unit divider');
 }
+if (dividerLeak.getMinHeight() !== 0 || dividerOptics.getMinHeight() !== 0) throw new Error('Inactive Light Leak or Optics dividers reserve node height');
 tabButtons[0].dispatch('click');
 if (node._zrlActiveTab !== 'color' || visibleTabs().join() !== 'color') throw new Error('Switching back to Color did not restore the selected panel');
 if (node.widgets.indexOf(bottomWidget) > node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
