@@ -9,7 +9,8 @@ const PREVIEW_ENDPOINT = "/retrolab/preview";
 const PREVIEW_DEBOUNCE_MS = 180;
 // The preview image is 420 px tall; reserve the complete toolbar + status + image
 // in LiteGraph layout so later controls cannot be drawn over its DOM overlay.
-const PREVIEW_PANEL_MIN_HEIGHT = 520;
+const PREVIEW_PANEL_MIN_HEIGHT = 540;
+const PREVIEW_WIDGET_MARGIN = 10;
 const ACTIVE_NODES = new Set();
 
 const PARAMETER_TOOLTIPS = Object.freeze({
@@ -3279,7 +3280,7 @@ app.registerExtension({
                 // is added or reordered by this layout-only option.
                 getMinHeight: () => Math.max(
                     PREVIEW_PANEL_MIN_HEIGHT,
-                    Math.ceil(Number(previewUI.panel.scrollHeight) || 0),
+                    Math.ceil(Number(previewUI.panel.scrollHeight) || 0) + (2 * PREVIEW_WIDGET_MARGIN),
                 ),
             });
             const emulsionUI = createEmulsionAtlasControl(this, emulsionBackendWidget, whiteBalanceTemperatureWidget, whiteBalanceTintWidget, emulsionResponseWidget);
