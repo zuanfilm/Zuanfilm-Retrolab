@@ -7,6 +7,11 @@ const DEFAULT_HALATION_COLOR = "#FF9959";
 const LANGUAGE_STORAGE_KEY = "zuanfilm_retrolab.language.v1";
 const PREVIEW_ENDPOINT = "/retrolab/preview";
 const PREVIEW_DEBOUNCE_MS = 180;
+// Fixed, non-serialized geometry for the Live Preview DOM widget.
+// Never derive these values from scrollHeight: ComfyUI mounts DOM widgets
+// into a height:100% host, which can make content measurements recursive.
+const PREVIEW_IMAGE_HEIGHT = 600;
+const PREVIEW_PANEL_HEIGHT = 720;
 const ACTIVE_NODES = new Set();
 
 const PARAMETER_TOOLTIPS = Object.freeze({
@@ -1793,6 +1798,11 @@ function createPreviewPanel() {
     panel.style.gap = "6px";
     panel.style.width = "100%";
     panel.style.boxSizing = "border-box";
+    panel.style.height = `${PREVIEW_PANEL_HEIGHT}px`;
+    panel.style.minHeight = `${PREVIEW_PANEL_HEIGHT}px`;
+    panel.style.maxHeight = `${PREVIEW_PANEL_HEIGHT}px`;
+    panel.style.flex = `0 0 ${PREVIEW_PANEL_HEIGHT}px`;
+    panel.style.flexShrink = "0";
     panel.style.padding = "7px 4px 8px";
 
     const brandHeader = createRetroLabWordmark();
@@ -1807,6 +1817,7 @@ function createPreviewPanel() {
     headerRow.style.columnGap = "8px";
     headerRow.style.width = "100%";
     headerRow.style.boxSizing = "border-box";
+    headerRow.style.flexShrink = "0";
 
     const header = makeText("LIVE PREVIEW", "10px");
     header.style.fontWeight = "700";
@@ -1840,12 +1851,17 @@ function createPreviewPanel() {
     const status = makeText("Queue the node once to create a preview source.", "10px");
     status.style.opacity = "0.7";
     status.style.whiteSpace = "normal";
+    status.style.flexShrink = "0";
 
     const fullImage = document.createElement("img");
     fullImage.alt = "Zuanfilm Retrolab full-frame live preview";
     fullImage.style.display = "block";
     fullImage.style.width = "100%";
-    fullImage.style.height = "420px";
+    fullImage.style.height = `${PREVIEW_IMAGE_HEIGHT}px`;
+    fullImage.style.minHeight = `${PREVIEW_IMAGE_HEIGHT}px`;
+    fullImage.style.maxHeight = `${PREVIEW_IMAGE_HEIGHT}px`;
+    fullImage.style.flex = `0 0 ${PREVIEW_IMAGE_HEIGHT}px`;
+    fullImage.style.flexShrink = "0";
     fullImage.style.objectFit = "contain";
     fullImage.style.objectPosition = "center";
     fullImage.style.margin = "0 auto";
@@ -3269,7 +3285,16 @@ app.registerExtension({
             const previewUI = createPreviewPanel();
             this._zrlPreviewUI = previewUI;
             previewUI.compare.setOnChange(() => renderActiveCompositionPreview(this));
-            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount");
+            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount", {
+                // A fixed min/max pair prevents ComfyUI from distributing
+                // spare node height into this overlay. The panel reserves
+                // its toolbar/status plus a 600 px image viewport.
+                // margin: 0 keeps the full CSS-pixel reservation available
+                // in both the canvas DOM overlay and newer Vue-node layouts.
+                getMinHeight: () => PREVIEW_PANEL_HEIGHT,
+                getMaxHeight: () => PREVIEW_PANEL_HEIGHT,
+                margin: 0,
+            });
             const emulsionUI = createEmulsionAtlasControl(this, emulsionBackendWidget, whiteBalanceTemperatureWidget, whiteBalanceTintWidget, emulsionResponseWidget);
             this._zrlEmulsionUI = emulsionUI;
             addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount");
