@@ -253,6 +253,57 @@ if (!topPreview || !emulsionWidget || !lightWidget || !bottomWidget || !leakCont
 if (node.widgets.indexOf(topPreview) > node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
   throw new Error('Composition preview is not positioned at the top of the node');
 }
+
+// The preview geometry is fixed and independent of host-assigned DOM height.
+const PREVIEW_IMAGE_HEIGHT = 600;
+const PREVIEW_PANEL_HEIGHT = 720;
+const fixedDOMWidgetHeights = {
+  zrl_composition_preview: 720,
+  zrl_emulsion_atlas: 126,
+  zrl_light_controls: 120,
+  zrl_divider_sabattier: 1,
+  zrl_tone_controls: 84,
+  zrl_divider_light_leak: 1,
+  zrl_divider_optical_finish: 1,
+  zrl_optical_controls: 84,
+  zrl_light_leak_controls: 116,
+  zrl_bottom_controls: 460,
+};
+for (const [name, height] of Object.entries(fixedDOMWidgetHeights)) {
+  const widget = node.domWidgets.get(name);
+  if (!widget || typeof widget.computeSize !== 'function') {
+    throw new Error(`${name} must use fixed, non-growable ComfyUI widget sizing`);
+  }
+  if (widget.computeSize(640)?.[0] !== 640 || widget.computeSize(640)?.[1] !== height ||
+      widget.computeSize()?.[0] !== node.size[0] || widget.computeSize()?.[1] !== height ||
+      widget.getMinHeight?.() !== height || widget.getMaxHeight?.() !== height ||
+      widget.margin !== 0) {
+    throw new Error(`${name} must expose matching fixed sizing bounds (${height}px)`);
+  }
+}
+const fixedHeightsBeforeResize = Object.entries(fixedDOMWidgetHeights).map(([name]) =>
+  node.domWidgets.get(name).computeSize(640)[1]);
+node.size = [node.size[0], 5000];
+const fixedHeightsAfterResize = Object.entries(fixedDOMWidgetHeights).map(([name]) =>
+  node.domWidgets.get(name).computeSize(640)[1]);
+if (JSON.stringify(fixedHeightsAfterResize) !== JSON.stringify(fixedHeightsBeforeResize)) {
+  throw new Error('Resizing the Retrolab node must not expand its internal DOM control rows');
+}
+if (topPreview.element.style.height !== `${PREVIEW_PANEL_HEIGHT}px` ||
+    topPreview.element.style.minHeight !== `${PREVIEW_PANEL_HEIGHT}px` ||
+    topPreview.element.style.maxHeight !== `${PREVIEW_PANEL_HEIGHT}px`) {
+  throw new Error('Live Preview panel CSS does not match its reserved ComfyUI row height');
+}
+const previewImage = topPreview.element.children[2];
+if (previewImage?.style.height !== `${PREVIEW_IMAGE_HEIGHT}px` ||
+    previewImage.style.minHeight !== `${PREVIEW_IMAGE_HEIGHT}px` ||
+    previewImage.style.maxHeight !== `${PREVIEW_IMAGE_HEIGHT}px` || previewImage.style.objectFit !== 'contain') {
+  throw new Error('Live Preview image must use a fixed 600 px contained viewport');
+}
+topPreview.element.scrollHeight = 5000;
+if (topPreview.getMinHeight() !== PREVIEW_PANEL_HEIGHT || topPreview.getMaxHeight() !== PREVIEW_PANEL_HEIGHT) {
+  throw new Error('Live Preview row height must not feed back from host-assigned scrollHeight');
+}
 if (node.widgets.indexOf(emulsionWidget) <= node.widgets.indexOf(topPreview) ||
     node.widgets.indexOf(emulsionWidget) >= node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
   throw new Error('Color Film Emulsion selector is not the first parameter below the Preview image');
