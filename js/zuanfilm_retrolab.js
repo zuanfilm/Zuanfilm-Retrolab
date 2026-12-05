@@ -12,6 +12,18 @@ const PREVIEW_DEBOUNCE_MS = 180;
 // into a height:100% host, which can make content measurements recursive.
 const PREVIEW_IMAGE_HEIGHT = 600;
 const PREVIEW_PANEL_HEIGHT = 720;
+// Static layout heights for each non-serialized DOM region. These values are
+// design bounds, not measurements of the ComfyUI host container.
+const FIXED_DOM_WIDGET_HEIGHTS = Object.freeze({
+    preview: PREVIEW_PANEL_HEIGHT,
+    emulsion: 126,
+    light: 120,
+    divider: 1,
+    tone: 84,
+    optical: 84,
+    lightLeak: 104,
+    bottom: 440,
+});
 const ACTIVE_NODES = new Set();
 
 const PARAMETER_TOOLTIPS = Object.freeze({
@@ -2197,19 +2209,37 @@ function createLightLeakControls(node, leakColorUI) {
 }
 
 function addDOMWidgetAt(node, name, element, beforeWidgetName = null, widgetOptions = {}) {
-    node.addDOMWidget(name, "custom", element, {
+    const widget = node.addDOMWidget(name, "custom", element, {
         serialize: false,
         hideOnZoom: false,
         ...widgetOptions,
     });
     const widgets = node.widgets || [];
-    const currentIndex = widgets.findIndex((widget) => widget.name === name);
-    if (currentIndex < 0) return;
-    const [widget] = widgets.splice(currentIndex, 1);
+    const currentIndex = widgets.findIndex((candidate) => candidate.name === name);
+    if (currentIndex < 0) return widget;
+    const [orderedWidget] = widgets.splice(currentIndex, 1);
     const targetIndex = beforeWidgetName
         ? widgets.findIndex((candidate) => candidate.name === beforeWidgetName)
         : -1;
-    widgets.splice(targetIndex >= 0 ? targetIndex : widgets.length, 0, widget);
+    widgets.splice(targetIndex >= 0 ? targetIndex : widgets.length, 0, orderedWidget);
+    return widget || orderedWidget;
+}
+
+function addFixedDOMWidgetAt(node, name, element, beforeWidgetName, fixedHeight) {
+    const height = Math.max(0, Number(fixedHeight) || 0);
+    const widget = addDOMWidgetAt(node, name, element, beforeWidgetName, {
+        // Keep the same fixed height in older DOM-widget layout paths.
+        getMinHeight: () => height,
+        getMaxHeight: () => height,
+        margin: 0,
+    });
+    if (widget) {
+        // Newer ComfyUI Vue-node layout treats computeLayoutSize() as a
+        // growable region. A fixed computeSize() makes this UI row non-growable
+        // and prevents node resizing from stretching the control panel.
+        widget.computeSize = (width = 0) => [Number(width) || 0, height];
+    }
+    return widget;
 }
 
 function createGroupDivider() {
@@ -3285,19 +3315,10 @@ app.registerExtension({
             const previewUI = createPreviewPanel();
             this._zrlPreviewUI = previewUI;
             previewUI.compare.setOnChange(() => renderActiveCompositionPreview(this));
-            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount", {
-                // A fixed min/max pair prevents ComfyUI from distributing
-                // spare node height into this overlay. The panel reserves
-                // its toolbar/status plus a 600 px image viewport.
-                // margin: 0 keeps the full CSS-pixel reservation available
-                // in both the canvas DOM overlay and newer Vue-node layouts.
-                getMinHeight: () => PREVIEW_PANEL_HEIGHT,
-                getMaxHeight: () => PREVIEW_PANEL_HEIGHT,
-                margin: 0,
-            });
+            addFixedDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount", FIXED_DOM_WIDGET_HEIGHTS.preview);
             const emulsionUI = createEmulsionAtlasControl(this, emulsionBackendWidget, whiteBalanceTemperatureWidget, whiteBalanceTintWidget, emulsionResponseWidget);
             this._zrlEmulsionUI = emulsionUI;
-            addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount");
+            addFixedDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount", FIXED_DOM_WIDGET_HEIGHTS.emulsion);
 
             const halationColorUI = createColorPickerRow("halationColor", halationBackendWidget, this, DEFAULT_HALATION_COLOR);
             this._zrlHalationColorUI = halationColorUI;
@@ -3305,34 +3326,23 @@ app.registerExtension({
             this._zrlLightControlUI = lightControlUI;
             lightControlUI.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             lightControlUI.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_controls", lightControlUI.section, "solarization");
-            addDOMWidgetAt(this, "zrl_divider_sabattier", createGroupDivider(), "solarization", {
-                // ComfyUI DOM widgets default to a 50 graph-unit minimum height.
-                // Explicit bounds keep this one-pixel separator from becoming a thick band.
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
+            addFixedDOMWidgetAt(this, "zrl_light_controls", lightControlUI.section, "solarization", FIXED_DOM_WIDGET_HEIGHTS.light);
+            addFixedDOMWidgetAt(this, "zrl_divider_sabattier", createGroupDivider(), "solarization", FIXED_DOM_WIDGET_HEIGHTS.divider);
             const toneControlUI = createToneControls(this);
             this._zrlToneControlUI = toneControlUI;
-            addDOMWidgetAt(this, "zrl_tone_controls", toneControlUI.section, "solarization");
-            addDOMWidgetAt(this, "zrl_divider_light_leak", createGroupDivider(), "leak_mode", {
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
-            addDOMWidgetAt(this, "zrl_divider_optical_finish", createGroupDivider(), "soft_focus_amount", {
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
+            addFixedDOMWidgetAt(this, "zrl_tone_controls", toneControlUI.section, "solarization", FIXED_DOM_WIDGET_HEIGHTS.tone);
+            addFixedDOMWidgetAt(this, "zrl_divider_light_leak", createGroupDivider(), "leak_mode", FIXED_DOM_WIDGET_HEIGHTS.divider);
+            addFixedDOMWidgetAt(this, "zrl_divider_optical_finish", createGroupDivider(), "soft_focus_amount", FIXED_DOM_WIDGET_HEIGHTS.divider);
             const opticalControlUI = createOpticalControls(this);
             this._zrlOpticalControlUI = opticalControlUI;
-            addDOMWidgetAt(this, "zrl_optical_controls", opticalControlUI.section, "soft_focus_amount");
+            addFixedDOMWidgetAt(this, "zrl_optical_controls", opticalControlUI.section, "soft_focus_amount", FIXED_DOM_WIDGET_HEIGHTS.optical);
 
             const leakColorUI = createColorPickerRow("leakColor", leakBackendWidget, this, DEFAULT_COLOR);
             const leakControls = createLightLeakControls(this, leakColorUI);
             this._zrlLightLeakControlsUI = leakControls;
             leakControls.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             leakControls.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_leak_controls", leakControls.section, "leak_mode");
+            addFixedDOMWidgetAt(this, "zrl_light_leak_controls", leakControls.section, "leak_mode", FIXED_DOM_WIDGET_HEIGHTS.lightLeak);
 
             const footer = document.createElement("div");
             footer.style.display = "flex";
@@ -3407,7 +3417,7 @@ app.registerExtension({
             halationColorUI.row.addEventListener("mousedown", (event) => event.stopPropagation());
             previewUI.languageSelect.addEventListener("change", () => setLanguageForAllNodes(this, previewUI.languageSelect.value));
 
-            addDOMWidgetAt(this, "zrl_bottom_controls", bottomRoot);
+            addFixedDOMWidgetAt(this, "zrl_bottom_controls", bottomRoot, null, FIXED_DOM_WIDGET_HEIGHTS.bottom);
 
             this._zrlApplyLanguage = (language) => applyLanguageToNode(this, language);
             wrapWidgetCallbacks(this);
