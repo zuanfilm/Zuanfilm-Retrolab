@@ -21,8 +21,8 @@ const FIXED_DOM_WIDGET_HEIGHTS = Object.freeze({
     divider: 1,
     tone: 84,
     optical: 84,
-    lightLeak: 104,
-    bottom: 440,
+    lightLeak: 116,
+    bottom: 460,
 });
 const ACTIVE_NODES = new Set();
 
@@ -2237,7 +2237,10 @@ function addFixedDOMWidgetAt(node, name, element, beforeWidgetName, fixedHeight)
         // Newer ComfyUI Vue-node layout treats computeLayoutSize() as a
         // growable region. A fixed computeSize() makes this UI row non-growable
         // and prevents node resizing from stretching the control panel.
-        widget.computeSize = (width = 0) => [Number(width) || 0, height];
+        widget.computeSize = (width) => [
+            Number(width) || Number(node.size?.[0]) || 0,
+            height,
+        ];
     }
     return widget;
 }
