@@ -2196,6 +2196,26 @@ function addDOMWidgetAt(node, name, element, beforeWidgetName = null, widgetOpti
     widgets.splice(targetIndex >= 0 ? targetIndex : widgets.length, 0, widget);
 }
 
+// ComfyUI mounts DOM widget content with a `height: 100%` utility class.
+// Keep each panel's own height intrinsic so scrollHeight cannot feed the
+// host-assigned widget height back into the next layout pass.
+const DOM_WIDGET_MARGIN = 10;
+
+function contentSizedDOMWidgetOptions(element) {
+    element.style.height = "auto";
+
+    const measureHeight = () => Math.max(
+        0,
+        Math.ceil(Number(element.scrollHeight) || 0),
+    ) + (2 * DOM_WIDGET_MARGIN);
+
+    return {
+        margin: DOM_WIDGET_MARGIN,
+        getMinHeight: measureHeight,
+        getMaxHeight: measureHeight,
+    };
+}
+
 function createGroupDivider() {
     const divider = document.createElement("div");
     divider.setAttribute("data-zrl-region-separator", "standard");
@@ -3269,10 +3289,10 @@ app.registerExtension({
             const previewUI = createPreviewPanel();
             this._zrlPreviewUI = previewUI;
             previewUI.compare.setOnChange(() => renderActiveCompositionPreview(this));
-            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount");
+            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount", contentSizedDOMWidgetOptions(previewUI.panel));
             const emulsionUI = createEmulsionAtlasControl(this, emulsionBackendWidget, whiteBalanceTemperatureWidget, whiteBalanceTintWidget, emulsionResponseWidget);
             this._zrlEmulsionUI = emulsionUI;
-            addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount");
+            addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount", contentSizedDOMWidgetOptions(emulsionUI.row));
 
             const halationColorUI = createColorPickerRow("halationColor", halationBackendWidget, this, DEFAULT_HALATION_COLOR);
             this._zrlHalationColorUI = halationColorUI;
@@ -3280,7 +3300,7 @@ app.registerExtension({
             this._zrlLightControlUI = lightControlUI;
             lightControlUI.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             lightControlUI.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_controls", lightControlUI.section, "solarization");
+            addDOMWidgetAt(this, "zrl_light_controls", lightControlUI.section, "solarization", contentSizedDOMWidgetOptions(lightControlUI.section));
             addDOMWidgetAt(this, "zrl_divider_sabattier", createGroupDivider(), "solarization", {
                 // ComfyUI DOM widgets default to a 50 graph-unit minimum height.
                 // Explicit bounds keep this one-pixel separator from becoming a thick band.
@@ -3289,7 +3309,7 @@ app.registerExtension({
             });
             const toneControlUI = createToneControls(this);
             this._zrlToneControlUI = toneControlUI;
-            addDOMWidgetAt(this, "zrl_tone_controls", toneControlUI.section, "solarization");
+            addDOMWidgetAt(this, "zrl_tone_controls", toneControlUI.section, "solarization", contentSizedDOMWidgetOptions(toneControlUI.section));
             addDOMWidgetAt(this, "zrl_divider_light_leak", createGroupDivider(), "leak_mode", {
                 getMinHeight: () => 1,
                 getMaxHeight: () => 1,
@@ -3300,14 +3320,14 @@ app.registerExtension({
             });
             const opticalControlUI = createOpticalControls(this);
             this._zrlOpticalControlUI = opticalControlUI;
-            addDOMWidgetAt(this, "zrl_optical_controls", opticalControlUI.section, "soft_focus_amount");
+            addDOMWidgetAt(this, "zrl_optical_controls", opticalControlUI.section, "soft_focus_amount", contentSizedDOMWidgetOptions(opticalControlUI.section));
 
             const leakColorUI = createColorPickerRow("leakColor", leakBackendWidget, this, DEFAULT_COLOR);
             const leakControls = createLightLeakControls(this, leakColorUI);
             this._zrlLightLeakControlsUI = leakControls;
             leakControls.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             leakControls.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_leak_controls", leakControls.section, "leak_mode");
+            addDOMWidgetAt(this, "zrl_light_leak_controls", leakControls.section, "leak_mode", contentSizedDOMWidgetOptions(leakControls.section));
 
             const footer = document.createElement("div");
             footer.style.display = "flex";
@@ -3382,7 +3402,7 @@ app.registerExtension({
             halationColorUI.row.addEventListener("mousedown", (event) => event.stopPropagation());
             previewUI.languageSelect.addEventListener("change", () => setLanguageForAllNodes(this, previewUI.languageSelect.value));
 
-            addDOMWidgetAt(this, "zrl_bottom_controls", bottomRoot);
+            addDOMWidgetAt(this, "zrl_bottom_controls", bottomRoot, null, contentSizedDOMWidgetOptions(bottomRoot));
 
             this._zrlApplyLanguage = (language) => applyLanguageToNode(this, language);
             wrapWidgetCallbacks(this);
