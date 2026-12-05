@@ -242,58 +242,77 @@ if (JSON.stringify(persistedWidgetOrder) !== JSON.stringify(originalBackendOrder
 
 const topPreview = node.domWidgets.get('zrl_composition_preview');
 const emulsionWidget = node.domWidgets.get('zrl_emulsion_atlas');
+const tabsWidget = node.domWidgets.get('zrl_tabs');
+const colorWidget = node.domWidgets.get('zrl_color_controls');
 const lightWidget = node.domWidgets.get('zrl_light_controls');
 const bottomWidget = node.domWidgets.get('zrl_bottom_controls');
 const leakControlsWidget = node.domWidgets.get('zrl_light_leak_controls');
 const opticalWidget = node.domWidgets.get('zrl_optical_controls');
 const toneWidget = node.domWidgets.get('zrl_tone_controls');
-if (!topPreview || !emulsionWidget || !lightWidget || !bottomWidget || !leakControlsWidget || !opticalWidget || !toneWidget) {
+if (!topPreview || !emulsionWidget || !tabsWidget || !colorWidget || !lightWidget || !bottomWidget || !leakControlsWidget || !opticalWidget || !toneWidget) {
   throw new Error('One or more DOM widgets are missing');
 }
-if (node.widgets.indexOf(topPreview) > node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
-  throw new Error('Composition preview is not positioned at the top of the node');
+const persistedWidgetOrder = node.widgets.filter((widget) => widget.serialize !== false).map((widget) => widget.name);
+if (JSON.stringify(persistedWidgetOrder) !== JSON.stringify(originalBackendOrder)) {
+  throw new Error('DOM UI additions changed the serialized backend widget order');
 }
-if (node.widgets.indexOf(emulsionWidget) <= node.widgets.indexOf(topPreview) ||
-    node.widgets.indexOf(emulsionWidget) >= node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
-  throw new Error('Color Film Emulsion selector is not the first parameter below the Preview image');
+const visibleDomOrder = node.widgets.filter((widget) => node.domWidgets.has(widget.name)).map((widget) => widget.name);
+if (visibleDomOrder.slice(0, 4).join(',') !== 'zrl_composition_preview,zrl_emulsion_atlas,zrl_tabs,zrl_color_controls') {
+  throw new Error('Preview, emulsion, tab strip and Color panel are not stacked in the expected order');
 }
-if (node.widgets.indexOf(lightWidget) >= node.widgets.findIndex((widget) => widget.name === 'solarization')) {
-  throw new Error('Bloom/Halation two-column controls are not positioned before Sabattier');
+if (topPreview.getMinHeight?.() !== 280 || topPreview.getMaxHeight) {
+  throw new Error('The Live Preview must be the only growable DOM row');
 }
-if (node.widgets.indexOf(toneWidget) >= node.widgets.findIndex((widget) => widget.name === 'solarization')) {
-  throw new Error('Anti-AI/Sabattier controls are not positioned before their hidden backend fields');
-}
-if (node.widgets.indexOf(leakControlsWidget) >= node.widgets.findIndex((widget) => widget.name === 'leak_mode')) {
-  throw new Error('Combined Light Leak controls are not positioned before their hidden backend fields');
-}
-for (const dividerName of ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish']) {
-  if (!node.domWidgets.has(dividerName)) throw new Error(`${dividerName} is missing`);
-}
-const lightLeakRegion = leakControlsWidget.element;
-const standardRegionDividers = ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish']
-  .map((name) => node.domWidgets.get(name).element);
-for (const [index, divider] of standardRegionDividers.entries()) {
-  const dividerName = standardRegionDividers.length === 3
-    ? ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish'][index]
-    : 'unknown';
-  const dividerWidget = node.domWidgets.get(dividerName);
-  if (divider.attributes['data-zrl-region-separator'] !== 'standard' ||
-      divider.style.height !== '1px' || divider.style.minHeight !== '1px' ||
-      divider.style.maxHeight !== '1px' || divider.style.flex !== '0 0 1px' ||
-      divider.style.padding !== '0' || divider.style.border !== '0' || !divider.style.background) {
-    throw new Error('Main photographic regions must use one consistent constrained one-pixel separator');
-  }
-  if (dividerWidget?.getMinHeight?.() !== 1 || dividerWidget?.getMaxHeight?.() !== 1) {
-    throw new Error(`${dividerName} must override ComfyUI DOM-widget default minimum height with 1 graph unit`);
+const fixedWidgets = [emulsionWidget, tabsWidget, colorWidget, lightWidget, toneWidget, leakControlsWidget, opticalWidget, bottomWidget];
+for (const widget of fixedWidgets) {
+  if (typeof widget.getMinHeight !== 'function' || typeof widget.getMaxHeight !== 'function' ||
+      widget.getMinHeight() !== widget.getMaxHeight()) {
+    throw new Error(widget.name + ' does not report a fixed measured height');
   }
 }
-for (const [name, element] of [['Bloom/Halation', lightWidget.element], ['Anti-AI/Sabattier', toneWidget.element], ['Light Leak', lightLeakRegion]]) {
-  if (element.style.borderTop || element.style.borderBottom) {
-    throw new Error(`${name} adds a redundant horizontal border beside its explicit region separator`);
-  }
+const tabButtons = tabsWidget.element.children;
+if (tabButtons.map((button) => button.children[0]?.textContent).join(',') !== 'Color,Light,Tone,Leak,Optics,Grain') {
+  throw new Error('The six control tabs are missing or out of order');
 }
-if (opticalWidget.element.style.borderTop || opticalWidget.element.style.borderBottom) {
-  throw new Error('Soft Focus/Vignette adds a redundant horizontal border beside its explicit region separator');
+const tabRows = node._zrlTabRows;
+const visibleTabs = () => Array.from(new Set(tabRows.filter((row) => !row.element.hidden).map((row) => row.tab)));
+if (node._zrlActiveTab !== 'color' || visibleTabs().join() !== 'color' || tabButtons[0].attributes['aria-selected'] !== 'true') {
+  throw new Error('Color is not the default and only visible tab');
+}
+colorWidget.element.scrollHeight = 120;
+if (colorWidget.getMinHeight() !== 140 || colorWidget.getMaxHeight() !== 140) {
+  throw new Error('Color panel does not reserve its measured content height plus DOM margins');
+}
+tabButtons[1].dispatch('click');
+if (node._zrlActiveTab !== 'light' || visibleTabs().join() !== 'light' ||
+    colorWidget.getMinHeight() !== 0 || tabButtons[1].attributes['aria-selected'] !== 'true') {
+  throw new Error('Switching tabs did not hide the previous panel and release its height');
+}
+lightWidget.element.scrollHeight = 96;
+if (lightWidget.getMinHeight() !== 116 || lightWidget.getMaxHeight() !== 116) {
+  throw new Error('Light panel does not use its measured content height');
+}
+const dividerTone = node.domWidgets.get('zrl_divider_sabattier');
+if (dividerTone.getMinHeight() !== 0 || dividerTone.getMaxHeight() !== 0) throw new Error('Inactive Tone divider still reserves node height');
+tabButtons[2].dispatch('click');
+if (node._zrlActiveTab !== 'tone' || dividerTone.getMinHeight() !== 1 || dividerTone.getMaxHeight() !== 1) {
+  throw new Error('Selecting Tone did not reveal its one-unit divider');
+}
+tabButtons[0].dispatch('click');
+if (node._zrlActiveTab !== 'color' || visibleTabs().join() !== 'color') throw new Error('Switching back to Color did not restore the selected panel');
+if (node.widgets.indexOf(bottomWidget) > node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
+  throw new Error('Grain controls are not positioned before the hidden backend widgets');
+}
+const grainRegion = bottomWidget.element.children[0];
+if (grainRegion.attributes['data-zrl-region'] !== 'grain-texture-detail' || grainRegion.style.borderTop !== '2px solid #FFFFFF') {
+  throw new Error('Film Grain/Procedural Texture must preserve its emphasized preview-boundary separator');
+}
+if (!node.widgets.find((item) => item.name === 'mackie_lines').hidden) throw new Error('Mackie Lines slider should remain hidden');
+for (const name of ['anti_ai', 'exposure', 'solarization', 'highlight_confinement', 'soft_focus_amount', 'soft_focus_radius', 'vignette_amount', 'vignette_feather', 'noise_texture', 'noise_amount', 'noise_seed', 'noise_scale', 'noise_blend_mode']) {
+  if (!node.widgets.find((item) => item.name === name).hidden) throw new Error(name + ' native widget should be hidden behind the DOM controls');
+}
+if (opticalWidget.element.style.gridTemplateColumns !== 'repeat(2, minmax(0, 1fr))') {
+  throw new Error('Soft Focus and Vignette are not arranged as a two-column group');
 }
 const grainRegion = bottomWidget.element.children[0];
 if (grainRegion.attributes['data-zrl-region'] !== 'grain-texture-detail' || grainRegion.style.borderTop !== '2px solid #FFFFFF') {
@@ -322,7 +341,7 @@ const emulsionControlRow = emulsionColumn.children[1];
 const emulsionSelect = emulsionControlRow.children[0];
 const emulsionTrigger = emulsionControlRow.children[1];
 const emulsionUI = node._zrlEmulsionUI;
-const whiteBalanceColumn = emulsionWidget.element.children[1];
+const whiteBalanceColumn = colorWidget.element.children[0];
 const whiteBalanceHeading = whiteBalanceColumn.children[0];
 const whiteBalanceControlRow = whiteBalanceColumn.children[1];
 const whiteBalanceReset = whiteBalanceControlRow.children[0];
@@ -344,13 +363,17 @@ const emulsionResponseValue = emulsionResponseRow.children[2];
 if (emulsionResponseRow.attributes['data-zrl-control'] !== 'emulsion_response' || emulsionResponseLabel.textContent !== 'EMULSION RESPONSE') throw new Error('Emulsion Response control is not placed directly beneath the emulsion selector');
 if (emulsionResponseInput.type !== 'range' || emulsionResponseInput.min !== '0.5' || emulsionResponseInput.max !== '3' || emulsionResponseInput.step !== '0.01' || emulsionResponseInput.value !== '1') throw new Error('Emulsion Response slider has an incorrect range or default');
 if (emulsionResponseValue.textContent !== '1.00×' || !emulsionResponseInput.title) throw new Error('Emulsion Response value or hover description is missing');
-if (emulsionWidget.element.style.gridTemplateColumns !== 'minmax(0, 1fr) minmax(0, 1fr)') throw new Error('Emulsion dropdown and white-balance wheel are not arranged in two half-width columns');
-if (emulsionWidget.element.style.alignItems !== 'stretch') throw new Error('Emulsion and White Balance columns do not stretch to the same shared section height');
+
+
 if (emulsionSelect.style.width !== '100%') throw new Error('Emulsion dropdown does not fill only its half-width column');
-if (emulsionControlRow.style.height !== '82px' || emulsionControlRow.style.alignItems !== 'center' || emulsionSelect.style.height !== '30px' || emulsionTrigger.style.height !== '30px') throw new Error('Emulsion dropdown is not vertically centered in the shared control row');
+
+if (emulsionWidget.element.style.gridTemplateColumns !== 'minmax(0, 1fr)') throw new Error('Emulsion selector row should use the full node width');
+if (emulsionColumn.style.borderRight !== '0' || emulsionColumn.style.paddingRight !== '0') throw new Error('Standalone emulsion selector retains an obsolete divider');
+if (emulsionControlRow.style.height !== '34px' || emulsionControlRow.style.alignItems !== 'center' || emulsionSelect.style.height !== '30px' || emulsionTrigger.style.height !== '30px') throw new Error('Emulsion selector is not vertically centered in its compact row');
 if (emulsionSelect.style.display !== 'none' || emulsionTrigger.attributes.role !== 'combobox') throw new Error('Emulsion selector is not using the preview-safe custom dropdown trigger');
-const topDividerReferenceColumn = lightWidget.element.children.find((child) => child.style?.borderRight);
-if (!topDividerReferenceColumn || emulsionColumn.style.borderRight !== topDividerReferenceColumn.style.borderRight || emulsionColumn.style.paddingRight !== '6px' || whiteBalanceColumn.style.paddingLeft !== '2px') throw new Error('Emulsion / White Balance vertical separator does not match the Halation / Bloom divider column geometry');
+if (!colorWidget.element.children.includes(whiteBalanceColumn)) throw new Error('White Balance wheel is not hosted in the Color tab');
+
+
 if (whiteBalanceHeading.textContent !== 'WHITE BALANCE' || whiteBalanceHeading.style.alignSelf !== 'flex-end' || whiteBalanceHeading.style.textAlign !== 'right') throw new Error('White-balance heading is not right-aligned above the right-hand controls');
 if (whiteBalanceControlRow.style.display !== 'flex' || whiteBalanceControlRow.children[0] !== whiteBalanceReset || whiteBalanceControlRow.children[1] !== whiteBalanceContent) throw new Error('Neutral button is not in the left slot with wheel/readouts arranged to its right');
 if (!whiteBalanceReset.title) throw new Error('Base WB button is missing hover guidance');
@@ -511,8 +534,9 @@ const blendPairRow = grainSection.children[3];
 const grainBlendModeRow = blendPairRow.children[0];
 const grainBlendModeSelect = grainBlendModeRow.children[1];
 if (topPanel.children[1].textContent !== 'Ejecuta el nodo una vez para crear la fuente de vista previa.') throw new Error('Spanish preview status was not applied');
+if (tabButtons[1].children[0].textContent !== 'Luz') throw new Error('Spanish control tab labels were not applied');
 if (topPanel.children.length !== 3) throw new Error('Standalone wordmark strip was not consolidated into the preview toolbar');
-if (topPanel.children[2].style.height !== '420px') throw new Error('Composition preview was not enlarged');
+if (topPanel.style.height !== '100%' || topPanel.children[2].style.height !== 'auto' || topPanel.children[2].style.flex !== '1 1 auto' || topPanel.children[2].style.minHeight !== '0') throw new Error('Composition preview image does not fill the growable preview row');
 if (grainPanel.children[0].textContent !== 'DETALLE DE GRANO Y TEXTURA · RECORTE CENTRAL 240 PX') throw new Error('Spanish grain & texture detail label was not applied');
 if (grainPanel.style.alignItems !== 'center') throw new Error('Grain detail preview is not centered');
 for (const name of ['grain_amount', 'grain_size', 'color_grain']) {
@@ -686,14 +710,14 @@ if (topPanel.children.some((child) => String(child.textContent).includes('MAX 51
 // Japanese, Russian and German selections are available and update the whole node.
 languageSelect.value = 'ja';
 languageSelect.dispatch('change');
-if (titleGroup.children[0].textContent !== 'ライブプレビュー') throw new Error('Japanese translation did not apply');
+if (titleGroup.children[0].textContent !== 'ライブプレビュー' || tabButtons[1].children[0].textContent !== 'ライト') throw new Error('Japanese translation did not apply');
 languageSelect.value = 'ru';
 languageSelect.dispatch('change');
-if (titleGroup.children[0].textContent !== 'ПРЕДПРОСМОТР В РЕАЛЬНОМ ВРЕМЕНИ') throw new Error('Russian translation did not apply');
+if (titleGroup.children[0].textContent !== 'ПРЕДПРОСМОТР В РЕАЛЬНОМ ВРЕМЕНИ' || tabButtons[1].children[0].textContent !== 'Свет') throw new Error('Russian translation did not apply');
 if (modeSelect.children[0].textContent !== 'Мягкий край') throw new Error('Russian Light Leak character translation did not apply');
 languageSelect.value = 'de';
 languageSelect.dispatch('change');
-if (titleGroup.children[0].textContent !== 'LIVE-VORSCHAU') throw new Error('German translation did not apply');
+if (titleGroup.children[0].textContent !== 'LIVE-VORSCHAU' || tabButtons[1].children[0].textContent !== 'Licht') throw new Error('German translation did not apply');
 if (storage.get('zuanfilm_retrolab.language.v1') !== 'de') throw new Error('Latest language selection was not persisted locally');
 if (expectedLanguages.includes('id') || !expectedLanguages.includes('ru')) throw new Error('Removed Indonesian / missing Russian language registration');
 node.size = [420, 600];
@@ -727,6 +751,7 @@ for (const language of expectedLanguages) {
   if (language !== 'en' && whiteBalanceReset.title === englishTooltips.get('base_wb')) throw new Error(`Language ${language} did not localize Base WB hover help`);
   const requiredTexts = [
     titleGroup.children[0].textContent,
+    ...tabButtons.map((button) => button.children[0].textContent),
     titleGroup.children[1].children[0].textContent,
     lightPanel.children[1].children[0].textContent,
     lightPanel.children[2].children[0].textContent,

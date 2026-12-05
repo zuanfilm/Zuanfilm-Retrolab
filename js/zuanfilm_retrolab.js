@@ -8,6 +8,26 @@ const LANGUAGE_STORAGE_KEY = "zuanfilm_retrolab.language.v1";
 const PREVIEW_ENDPOINT = "/retrolab/preview";
 const PREVIEW_DEBOUNCE_MS = 180;
 const ACTIVE_NODES = new Set();
+const CONTROL_TABS = Object.freeze([
+    { id: "color", widgets: ["color_emulsion", "emulsion_response", "white_balance_temperature", "white_balance_tint"] },
+    { id: "light", widgets: ["bloom_amount", "bloom_threshold", "bloom_radius", "halation_amount", "ring_radius", "halation_color"] },
+    { id: "tone", widgets: ["anti_ai", "exposure", "solarization", "highlight_confinement"] },
+    { id: "leak", widgets: ["leak_mode", "leak_position", "leak_exposure", "leak_seed", "leak_color", "leak_radius"] },
+    { id: "optics", widgets: ["soft_focus_amount", "soft_focus_radius", "vignette_amount", "vignette_feather"] },
+    { id: "grain", widgets: ["grain_amount", "grain_size", "color_grain", "grain_blend_mode", "noise_texture", "noise_amount", "noise_seed", "noise_scale", "noise_blend_mode"] },
+]);
+const TAB_LABELS = Object.freeze({
+    en: { color: "Color", light: "Light", tone: "Tone", leak: "Leak", optics: "Optics", grain: "Grain" },
+    zh: { color: "色彩", light: "光效", tone: "影调", leak: "漏光", optics: "光学", grain: "颗粒" },
+    ja: { color: "カラー", light: "ライト", tone: "トーン", leak: "光漏れ", optics: "光学", grain: "粒子" },
+    es: { color: "Color", light: "Luz", tone: "Tono", leak: "Fuga", optics: "Óptica", grain: "Grano" },
+    pt: { color: "Cor", light: "Luz", tone: "Tom", leak: "Vazamento", optics: "Óptica", grain: "Grão" },
+    fr: { color: "Couleur", light: "Lumière", tone: "Tonalité", leak: "Fuite", optics: "Optique", grain: "Grain" },
+    ru: { color: "Цвет", light: "Свет", tone: "Тон", leak: "Засвет", optics: "Оптика", grain: "Зерно" },
+    de: { color: "Farbe", light: "Licht", tone: "Ton", leak: "Lichtleck", optics: "Optik", grain: "Korn" },
+    hi: { color: "रंग", light: "प्रकाश", tone: "टोन", leak: "लीक", optics: "ऑप्टिक्स", grain: "ग्रेन" },
+    ar: { color: "اللون", light: "الضوء", tone: "النغمة", leak: "التسرب", optics: "البصريات", grain: "الحبيبات" },
+});
 
 const PARAMETER_TOOLTIPS = Object.freeze({
     grain_amount: "Controls the visibility of the final film-grain layer. 0 disables grain; raise it gradually for a stronger photographic grain structure.",
@@ -1141,8 +1161,8 @@ function createWhiteBalanceWheel(node, temperatureWidget, tintWidget) {
     controlRow.style.justifyContent = "space-between";
     controlRow.style.gap = "7px";
     controlRow.style.width = "100%";
-    controlRow.style.height = "82px";
-    controlRow.style.minHeight = "82px";
+    controlRow.style.height = "34px";
+    controlRow.style.minHeight = "34px";
     controlRow.style.minWidth = "0";
 
     const reset = document.createElement("button");
@@ -1402,7 +1422,7 @@ function createEmulsionAtlasControl(node, backendWidget, temperatureWidget, tint
 
     const row = document.createElement("div");
     row.style.display = "grid";
-    row.style.gridTemplateColumns = "minmax(0, 1fr) minmax(0, 1fr)";
+    row.style.gridTemplateColumns = "minmax(0, 1fr)";
     row.style.columnGap = "12px";
     row.style.alignItems = "stretch";
     row.style.width = "100%";
@@ -1415,8 +1435,8 @@ function createEmulsionAtlasControl(node, backendWidget, temperatureWidget, tint
     emulsionColumn.style.flexDirection = "column";
     emulsionColumn.style.gap = "5px";
     emulsionColumn.style.minWidth = "0";
-    emulsionColumn.style.paddingRight = "6px";
-    emulsionColumn.style.borderRight = "1px solid var(--border-color, rgba(255,255,255,0.10))";
+    emulsionColumn.style.paddingRight = "0";
+    emulsionColumn.style.borderRight = "0";
 
     const label = makeText(getTranslation(node._zrlLanguage || "en").emulsionLabel, "9px");
     label.title = parameterTooltip("color_emulsion");
@@ -1739,7 +1759,7 @@ function createEmulsionAtlasControl(node, backendWidget, temperatureWidget, tint
 
     const whiteBalanceUI = createWhiteBalanceWheel(node, temperatureWidget, tintWidget);
     whiteBalanceUI.column.style.paddingLeft = "2px";
-    row.append(emulsionColumn, whiteBalanceUI.column);
+    row.append(emulsionColumn);
     row.addEventListener("pointerdown", (event) => event.stopPropagation());
     row.addEventListener("mousedown", (event) => event.stopPropagation());
     return {
@@ -1787,11 +1807,14 @@ function createEmulsionAtlasControl(node, backendWidget, temperatureWidget, tint
 
 function createPreviewPanel() {
     const panel = document.createElement("div");
+    panel.className = "zrl-preview";
     panel.style.display = "flex";
     panel.style.flexDirection = "column";
     panel.style.alignItems = "stretch";
     panel.style.gap = "6px";
     panel.style.width = "100%";
+    panel.style.height = "100%";
+    panel.style.minHeight = "0";
     panel.style.boxSizing = "border-box";
     panel.style.padding = "7px 4px 8px";
 
@@ -1845,7 +1868,9 @@ function createPreviewPanel() {
     fullImage.alt = "Zuanfilm Retrolab full-frame live preview";
     fullImage.style.display = "block";
     fullImage.style.width = "100%";
-    fullImage.style.height = "420px";
+    fullImage.style.height = "auto";
+    fullImage.style.minHeight = "0";
+    fullImage.style.flex = "1 1 auto";
     fullImage.style.objectFit = "contain";
     fullImage.style.objectPosition = "center";
     fullImage.style.margin = "0 auto";
@@ -3056,6 +3081,8 @@ function applyLanguageToNode(node, code) {
             : translation.previewQueue;
     }
     if (node._zrlGrainPreviewUI) node._zrlGrainPreviewUI.label.textContent = translation.grainDetail;
+    node._zrlTabsUI?.applyLanguage(language);
+    node._zrlTabsUI?.sync();
     if (node._zrlGrainHeading) node._zrlGrainHeading.textContent = translation.filmGrain;
     node._zrlOpticalControlUI?.applyLanguage(translation);
     node._zrlLightControlUI?.applyLanguage(translation);
@@ -3122,6 +3149,7 @@ async function deletePreviewToken(token) {
 
 function schedulePreview(node, immediate = false) {
     if (!node?._zrlPreviewUI) return;
+    node._zrlTabsUI?.sync();
     if (node._zrlPreviewTimer) clearTimeout(node._zrlPreviewTimer);
     const run = () => requestPreview(node);
     if (immediate) run();
@@ -3187,6 +3215,107 @@ async function requestPreview(node) {
         if (requestId !== node._zrlPreviewRequestId) return;
         ui.status.textContent = `${translation.previewUnavailable}: ${error?.message || error}`;
     }
+}
+
+const DOM_WIDGET_MARGIN = 10;
+
+export function contentHeight(element) {
+    const height = () => {
+        if (element.hidden || element.style.display === "none") return 0;
+        return Math.max(0, Math.ceil(Number(element.scrollHeight) || 0)) + (2 * DOM_WIDGET_MARGIN);
+    };
+    return { getMinHeight: height, getMaxHeight: height };
+}
+
+function createControlTabs(node) {
+    const element = document.createElement("div");
+    element.className = "zrl-tabs";
+    element.setAttribute("role", "tablist");
+    element.setAttribute("aria-label", "Retrolab control groups");
+    element.style.display = "grid";
+    element.style.gridTemplateColumns = "repeat(6, minmax(0, 1fr))";
+    element.style.gap = "3px";
+    element.style.width = "100%";
+    element.style.boxSizing = "border-box";
+    element.style.padding = "3px";
+    element.style.borderRadius = "7px";
+    element.style.background = "var(--comfy-input-bg, rgba(255,255,255,0.045))";
+    const buttons = CONTROL_TABS.map((tab) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-controls", "zrl-" + tab.id + "-controls");
+        button.style.display = "flex";
+        button.style.alignItems = "center";
+        button.style.justifyContent = "center";
+        button.style.gap = "4px";
+        button.style.minWidth = "0";
+        button.style.padding = "7px 2px";
+        button.style.border = "1px solid transparent";
+        button.style.borderRadius = "5px";
+        button.style.background = "transparent";
+        button.style.color = "var(--descrip-text, var(--fg-color, #DDD))";
+        button.style.fontSize = "10px";
+        button.style.whiteSpace = "nowrap";
+        button.style.cursor = "pointer";
+        const label = document.createElement("span");
+        const indicator = document.createElement("span");
+        indicator.style.flex = "0 0 5px";
+        indicator.style.width = "5px";
+        indicator.style.height = "5px";
+        indicator.style.borderRadius = "50%";
+        indicator.style.background = "var(--p-button-text, #E7B56A)";
+        indicator.style.visibility = "hidden";
+        indicator.setAttribute("aria-hidden", "true");
+        button.append(label, indicator);
+        button.addEventListener("click", (event) => {
+            event.preventDefault?.();
+            event.stopPropagation?.();
+            setActiveTab(node, tab.id);
+        });
+        return { button, label, indicator };
+    });
+    for (const item of buttons) element.append(item.button);
+    element.addEventListener("pointerdown", (event) => event.stopPropagation());
+    element.addEventListener("mousedown", (event) => event.stopPropagation());
+    return {
+        element,
+        buttons,
+        applyLanguage(language) {
+            const labels = TAB_LABELS[getLanguage(language)] || TAB_LABELS.en;
+            CONTROL_TABS.forEach((tab, index) => { buttons[index].label.textContent = labels[tab.id]; });
+        },
+        sync() {
+            const settings = readNodeSettings(node);
+            CONTROL_TABS.forEach((tab, index) => {
+                const item = buttons[index];
+                const changed = tab.widgets.some((name) => name in settings && settings[name] !== DEFAULT_WIDGET_VALUES[name]);
+                const selected = node._zrlActiveTab === tab.id;
+                item.button.setAttribute("aria-selected", selected ? "true" : "false");
+                item.button.setAttribute("data-active", changed ? "true" : "false");
+                item.button.style.background = selected ? "var(--comfy-menu-bg, rgba(255,255,255,0.11))" : "transparent";
+                item.button.style.borderColor = selected ? "var(--border-color, rgba(255,255,255,0.14))" : "transparent";
+                item.button.style.color = selected ? "var(--fg-color, #FFF)" : "var(--descrip-text, var(--fg-color, #DDD))";
+                item.indicator.style.visibility = changed ? "visible" : "hidden";
+            });
+        },
+    };
+}
+
+function setActiveTab(node, tabId) {
+    const selected = CONTROL_TABS.some((tab) => tab.id === tabId) ? tabId : "color";
+    node._zrlActiveTab = selected;
+    for (const row of node._zrlTabRows || []) {
+        const visible = row.tab === selected;
+        if (!Object.prototype.hasOwnProperty.call(row.element, "_zrlOriginalDisplay")) {
+            row.element._zrlOriginalDisplay = row.element.style.display || "";
+        }
+        row.element.hidden = !visible;
+        row.element.style.display = visible ? row.element._zrlOriginalDisplay : "none";
+    }
+    node._zrlTabsUI?.sync();
+    node.setDirtyCanvas?.(true, true);
+    node.graph?.setDirtyCanvas?.(true, true);
 }
 
 function wrapWidgetCallbacks(node) {
@@ -3269,10 +3398,24 @@ app.registerExtension({
             const previewUI = createPreviewPanel();
             this._zrlPreviewUI = previewUI;
             previewUI.compare.setOnChange(() => renderActiveCompositionPreview(this));
-            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount");
+            // Only this row is growable. The controls below report measured fixed heights.
+            addDOMWidgetAt(this, "zrl_composition_preview", previewUI.panel, "grain_amount", { getMinHeight: () => 280 });
+
             const emulsionUI = createEmulsionAtlasControl(this, emulsionBackendWidget, whiteBalanceTemperatureWidget, whiteBalanceTintWidget, emulsionResponseWidget);
             this._zrlEmulsionUI = emulsionUI;
-            addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount");
+            addDOMWidgetAt(this, "zrl_emulsion_atlas", emulsionUI.row, "grain_amount", contentHeight(emulsionUI.row));
+
+            const tabsUI = createControlTabs(this);
+            this._zrlTabsUI = tabsUI;
+            addDOMWidgetAt(this, "zrl_tabs", tabsUI.element, "grain_amount", contentHeight(tabsUI.element));
+
+            const colorSection = document.createElement("div");
+            colorSection.style.display = "flex";
+            colorSection.style.flexDirection = "column";
+            colorSection.style.width = "100%";
+            colorSection.style.boxSizing = "border-box";
+            colorSection.style.padding = "6px 4px 8px";
+            colorSection.append(emulsionUI.whiteBalanceUI.column);
 
             const halationColorUI = createColorPickerRow("halationColor", halationBackendWidget, this, DEFAULT_HALATION_COLOR);
             this._zrlHalationColorUI = halationColorUI;
@@ -3280,39 +3423,58 @@ app.registerExtension({
             this._zrlLightControlUI = lightControlUI;
             lightControlUI.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             lightControlUI.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_controls", lightControlUI.section, "solarization");
-            addDOMWidgetAt(this, "zrl_divider_sabattier", createGroupDivider(), "solarization", {
-                // ComfyUI DOM widgets default to a 50 graph-unit minimum height.
-                // Explicit bounds keep this one-pixel separator from becoming a thick band.
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
+            const dividerTone = createGroupDivider();
             const toneControlUI = createToneControls(this);
             this._zrlToneControlUI = toneControlUI;
-            addDOMWidgetAt(this, "zrl_tone_controls", toneControlUI.section, "solarization");
-            addDOMWidgetAt(this, "zrl_divider_light_leak", createGroupDivider(), "leak_mode", {
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
-            addDOMWidgetAt(this, "zrl_divider_optical_finish", createGroupDivider(), "soft_focus_amount", {
-                getMinHeight: () => 1,
-                getMaxHeight: () => 1,
-            });
+            const dividerLeak = createGroupDivider();
+            const dividerOptics = createGroupDivider();
             const opticalControlUI = createOpticalControls(this);
             this._zrlOpticalControlUI = opticalControlUI;
-            addDOMWidgetAt(this, "zrl_optical_controls", opticalControlUI.section, "soft_focus_amount");
 
             const leakColorUI = createColorPickerRow("leakColor", leakBackendWidget, this, DEFAULT_COLOR);
             const leakControls = createLightLeakControls(this, leakColorUI);
             this._zrlLightLeakControlsUI = leakControls;
             leakControls.section.addEventListener("pointerdown", (event) => event.stopPropagation());
             leakControls.section.addEventListener("mousedown", (event) => event.stopPropagation());
-            addDOMWidgetAt(this, "zrl_light_leak_controls", leakControls.section, "leak_mode");
 
-            const footer = document.createElement("div");
-            footer.style.display = "flex";
-            footer.style.justifyContent = "flex-end";
-            footer.style.width = "100%";
+            const grainControls = createGrainControls(this);
+            this._zrlGrainControlsUI = grainControls;
+            this._zrlGrainHeading = grainControls.heading;
+            const grainPreviewUI = createGrainDetailPanel();
+            this._zrlGrainPreviewUI = grainPreviewUI;
+
+            const bottomRoot = document.createElement("div");
+            bottomRoot.style.display = "flex";
+            bottomRoot.style.flexDirection = "column";
+            bottomRoot.style.gap = "8px";
+            bottomRoot.style.width = "100%";
+            bottomRoot.style.boxSizing = "border-box";
+            bottomRoot.style.padding = "3px 4px 5px";
+            bottomRoot.append(grainControls.section, grainPreviewUI.panel);
+
+            const controlRows = [
+                { name: "zrl_color_controls", tab: "color", element: colorSection },
+                { name: "zrl_light_controls", tab: "light", element: lightControlUI.section },
+                { name: "zrl_divider_sabattier", tab: "tone", element: dividerTone, fixedDivider: true },
+                { name: "zrl_tone_controls", tab: "tone", element: toneControlUI.section },
+                { name: "zrl_divider_light_leak", tab: "leak", element: dividerLeak, fixedDivider: true },
+                { name: "zrl_light_leak_controls", tab: "leak", element: leakControls.section },
+                { name: "zrl_divider_optical_finish", tab: "optics", element: dividerOptics, fixedDivider: true },
+                { name: "zrl_optical_controls", tab: "optics", element: opticalControlUI.section },
+                { name: "zrl_bottom_controls", tab: "grain", element: bottomRoot },
+            ];
+            this._zrlTabRows = controlRows;
+            for (const row of controlRows) {
+                if (!row.fixedDivider) {
+                    addDOMWidgetAt(this, row.name, row.element, "grain_amount", contentHeight(row.element));
+                } else {
+                    addDOMWidgetAt(this, row.name, row.element, "grain_amount", {
+                        getMinHeight: () => row.element.hidden || row.element.style.display === "none" ? 0 : 1,
+                        getMaxHeight: () => row.element.hidden || row.element.style.display === "none" ? 0 : 1,
+                    });
+                }
+            }
+
             const resetButton = document.createElement("button");
             resetButton.type = "button";
             resetButton.textContent = "↺  Reset to Defaults";
@@ -3344,14 +3506,8 @@ app.registerExtension({
                 syncLightControls(this);
                 syncToneControls(this);
                 grainControls.sync();
-                for (const control of this._zrlTextureControls || []) {
-                    const widget = this.widgets?.find((candidate) => candidate.name === control.name);
-                    if (!widget) continue;
-                    control.input.value = String(widget.value);
-                    control.value.textContent = Number(widget.value).toFixed(control.precision);
-                    updateRangeFill(control.input);
-                }
                 syncOpticalControls(this);
+                tabsUI.sync();
                 schedulePreview(this);
                 this.setDirtyCanvas?.(true, true);
                 this.graph?.setDirtyCanvas?.(true, true);
@@ -3360,33 +3516,18 @@ app.registerExtension({
             previewUI.resetSlot.append(resetButton);
             this._zrlResetButton = resetButton;
 
-            const grainControls = createGrainControls(this);
-            this._zrlGrainControlsUI = grainControls;
-            this._zrlGrainHeading = grainControls.heading;
-            const grainPreviewUI = createGrainDetailPanel();
-            this._zrlGrainPreviewUI = grainPreviewUI;
-
-            const bottomRoot = document.createElement("div");
-            bottomRoot.style.display = "flex";
-            bottomRoot.style.flexDirection = "column";
-            bottomRoot.style.gap = "8px";
-            bottomRoot.style.width = "100%";
-            bottomRoot.style.boxSizing = "border-box";
-            bottomRoot.style.padding = "3px 4px 5px";
-            bottomRoot.append(grainControls.section, grainPreviewUI.panel);
-            bottomRoot.addEventListener("pointerdown", (event) => event.stopPropagation());
-            bottomRoot.addEventListener("mousedown", (event) => event.stopPropagation());
             previewUI.panel.addEventListener("pointerdown", (event) => event.stopPropagation());
             previewUI.panel.addEventListener("mousedown", (event) => event.stopPropagation());
-            halationColorUI.row.addEventListener("pointerdown", (event) => event.stopPropagation());
-            halationColorUI.row.addEventListener("mousedown", (event) => event.stopPropagation());
             previewUI.languageSelect.addEventListener("change", () => setLanguageForAllNodes(this, previewUI.languageSelect.value));
-
-            addDOMWidgetAt(this, "zrl_bottom_controls", bottomRoot);
+            emulsionUI.row.addEventListener("pointerdown", (event) => event.stopPropagation());
+            emulsionUI.row.addEventListener("mousedown", (event) => event.stopPropagation());
+            setActiveTab(this, "color");
+            addDOMWidgetAt(this, "zrl_tabs", tabsUI.element, "grain_amount", contentHeight(tabsUI.element));
 
             this._zrlApplyLanguage = (language) => applyLanguageToNode(this, language);
             wrapWidgetCallbacks(this);
             this._zrlApplyLanguage(this._zrlLanguage);
+            tabsUI.sync();
             syncGrainControls(this);
             syncLightControls(this);
             syncToneControls(this);
@@ -3414,6 +3555,7 @@ app.registerExtension({
                     updateRangeFill(control.input);
                 }
                 syncOpticalControls(this);
+                setActiveTab(this, this._zrlActiveTab || "color");
                 this._zrlPreviewToken = null;
                 this._zrlPreviewSourceSize = null;
                 this._zrlPreviewOriginalSrc = null;
