@@ -1,3 +1,11 @@
+## 1.0.1 - Live Preview layout stability
+
+- Fixed the Live Preview image viewport at 600 px within a 720 px preview panel.
+- Fixed sizing across all custom DOM widget rows to prevent unwanted node growth and spacing changes when resizing.
+- Preserved the 240 px Grain Detail crop preview.
+- Preserved existing node controls, sockets, serialized workflow data, and backend behavior.
+- Added frontend regression assertions for fixed DOM widget sizing.
+
 ## 1.0.0 — First stable public release
 
 Zuanfilm Retrolab is promoted to its first stable public release. Version 1.0.0 formalizes the user-validated 0.2.34-alpha implementation; this release milestone changes package version metadata and documentation only. It does not alter the established photographic algorithms, creative controls, preview behavior, workflow widget ordering or automatic execution planner.

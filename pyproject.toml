@@ -1,6 +1,6 @@
 [project]
 name = "zuanfilm-retrolab"
-version = "1.0.0"
+version = "1.0.1"
 description = "Analog film-inspired photographic finishing for ComfyUI, featuring 50 deterministic film emulsions, adjustable Emulsion Response, optical effects, film grain, procedural texture, and automatic NVIDIA CUDA acceleration with CPU fallback."
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
