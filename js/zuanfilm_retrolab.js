@@ -3522,7 +3522,6 @@ app.registerExtension({
             emulsionUI.row.addEventListener("pointerdown", (event) => event.stopPropagation());
             emulsionUI.row.addEventListener("mousedown", (event) => event.stopPropagation());
             setActiveTab(this, "color");
-            addDOMWidgetAt(this, "zrl_tabs", tabsUI.element, "grain_amount", contentHeight(tabsUI.element));
 
             this._zrlApplyLanguage = (language) => applyLanguageToNode(this, language);
             wrapWidgetCallbacks(this);
