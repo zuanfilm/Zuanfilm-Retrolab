@@ -266,15 +266,16 @@ const fixedDOMWidgetHeights = {
   zrl_divider_light_leak: 1,
   zrl_divider_optical_finish: 1,
   zrl_optical_controls: 84,
-  zrl_light_leak_controls: 104,
-  zrl_bottom_controls: 440,
+  zrl_light_leak_controls: 116,
+  zrl_bottom_controls: 460,
 };
 for (const [name, height] of Object.entries(fixedDOMWidgetHeights)) {
   const widget = node.domWidgets.get(name);
   if (!widget || typeof widget.computeSize !== 'function') {
     throw new Error(`${name} must use fixed, non-growable ComfyUI widget sizing`);
   }
-  if (widget.computeSize(640)?.[1] !== height ||
+  if (widget.computeSize(640)?.[0] !== 640 || widget.computeSize(640)?.[1] !== height ||
+      widget.computeSize()?.[0] !== node.size[0] || widget.computeSize()?.[1] !== height ||
       widget.getMinHeight?.() !== height || widget.getMaxHeight?.() !== height ||
       widget.margin !== 0) {
     throw new Error(`${name} must expose matching fixed sizing bounds (${height}px)`);
