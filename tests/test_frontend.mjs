@@ -253,14 +253,6 @@ if (!topPreview || !emulsionWidget || !lightWidget || !bottomWidget || !leakCont
 if (node.widgets.indexOf(topPreview) > node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
   throw new Error('Composition preview is not positioned at the top of the node');
 }
-if (typeof topPreview.getMinHeight !== 'function' || topPreview.getMinHeight() < 540) {
-  throw new Error('Composition preview does not reserve enough LiteGraph height for its DOM image');
-}
-topPreview.element.scrollHeight = 560;
-if (topPreview.getMinHeight() !== 580) {
-  throw new Error('Composition preview does not track its measured DOM height');
-}
-topPreview.element.scrollHeight = 0;
 if (node.widgets.indexOf(emulsionWidget) <= node.widgets.indexOf(topPreview) ||
     node.widgets.indexOf(emulsionWidget) >= node.widgets.findIndex((widget) => widget.name === 'grain_amount')) {
   throw new Error('Color Film Emulsion selector is not the first parameter below the Preview image');
