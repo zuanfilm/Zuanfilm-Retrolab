@@ -2196,6 +2196,8 @@ function addDOMWidgetAt(node, name, element, beforeWidgetName = null, widgetOpti
     widgets.splice(targetIndex >= 0 ? targetIndex : widgets.length, 0, widget);
 }
 
+// ComfyUI treats DOM widgets as growable rows. Matching bounds pin each row to
+// its measured content height; ComfyUI's DOM layer removes these outer margins.
 const DOM_WIDGET_MARGIN = 10;
 
 function contentSizedDOMWidgetOptions(element) {
