@@ -296,6 +296,11 @@ for (const [index, [name, widget]] of contentSizedWidgets.entries()) {
   if (widget.getMinHeight() !== expectedRowHeight + 37 || widget.getMaxHeight() !== expectedRowHeight + 37) {
     throw new Error(`${name} does not remeasure its content height dynamically`);
   }
+
+  widget.element.scrollHeight = 0;
+  if (widget.getMinHeight() !== 20 || widget.getMaxHeight() !== 20) {
+    throw new Error(`${name} does not retain only the outer margins when its content is empty`);
+  }
 }
 const lightLeakRegion = leakControlsWidget.element;
 const standardRegionDividers = ['zrl_divider_sabattier', 'zrl_divider_light_leak', 'zrl_divider_optical_finish']
@@ -313,6 +318,9 @@ for (const [index, divider] of standardRegionDividers.entries()) {
   }
   if (dividerWidget?.getMinHeight?.() !== 1 || dividerWidget?.getMaxHeight?.() !== 1) {
     throw new Error(`${dividerName} must override ComfyUI DOM-widget default minimum height with 1 graph unit`);
+  }
+  if (dividerWidget.margin !== 0) {
+    throw new Error(`${dividerName} must not subtract the default DOM-widget margins from its one-pixel row`);
   }
 }
 for (const [name, element] of [['Bloom/Halation', lightWidget.element], ['Anti-AI/Sabattier', toneWidget.element], ['Light Leak', lightLeakRegion]]) {
