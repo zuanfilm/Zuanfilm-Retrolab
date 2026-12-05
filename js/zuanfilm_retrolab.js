@@ -3303,6 +3303,7 @@ app.registerExtension({
                 // Explicit bounds keep this one-pixel separator from becoming a thick band.
                 getMinHeight: () => 1,
                 getMaxHeight: () => 1,
+                margin: 0,
             });
             const toneControlUI = createToneControls(this);
             this._zrlToneControlUI = toneControlUI;
@@ -3310,10 +3311,12 @@ app.registerExtension({
             addDOMWidgetAt(this, "zrl_divider_light_leak", createGroupDivider(), "leak_mode", {
                 getMinHeight: () => 1,
                 getMaxHeight: () => 1,
+                margin: 0,
             });
             addDOMWidgetAt(this, "zrl_divider_optical_finish", createGroupDivider(), "soft_focus_amount", {
                 getMinHeight: () => 1,
                 getMaxHeight: () => 1,
+                margin: 0,
             });
             const opticalControlUI = createOpticalControls(this);
             this._zrlOpticalControlUI = opticalControlUI;
